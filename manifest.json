@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "com.kaelzhang.kaelshot.plugin.orca",
   "name": "Send to Orca",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "KaelZhang321",
   "icon": "paperplane.fill",
   "description": "Send kaelShot screenshots directly to an Orca Agent chat, Orca Bot mailbox (with image attachment), or active Orca workspace tab.",
@@ -34,7 +34,7 @@
     {
       "key": "worktree",
       "label": "Target Worktree",
-      "description": "Orca worktree selector (e.g. active, branch:main, path:/...)",
+      "description": "Leave as 'active' to auto-detect the current Orca workspace, or specify a selector (e.g. name:Build, path:/...)",
       "type": "string",
       "default": "active",
       "placeholder": "active"
@@ -82,5 +82,91 @@
       "default": "",
       "placeholder": "/Applications/Orca.app/Contents/Resources/bin/orca"
     }
-  ]
+  ],
+  "i18n": {
+    "zh-Hans": {
+      "name": "发送到 Orca",
+      "description": "将 kaelShot 截图直接发送至当前活跃 Orca 工作区的 Agent 对话、Orca Bot 附件邮箱，或在工作区标签页中打开。",
+      "fields": {
+        "mode": {
+          "label": "发送模式",
+          "description": "选择截图投递到 Orca 的方式",
+          "options": {
+            "agentLaunch": "发给当前活跃工作区的 Agent 对话",
+            "botMail": "发给 Orca Bot（附带图片附件）",
+            "fileOpen": "在工作区标签页中打开"
+          }
+        },
+        "worktree": {
+          "label": "目标工作区",
+          "description": "保持 active 将自动定位 Orca 当前活跃工作区，也可手动填写选择器（如 name:Build、path:/...）",
+          "placeholder": "active"
+        },
+        "agent": {
+          "label": "目标 Agent",
+          "description": "在「发给 Agent 对话」模式下启动的 Agent"
+        },
+        "botName": {
+          "label": "Orca Bot 名称",
+          "description": "在「发给 Orca Bot」模式下接收附件的目标 Bot 名称",
+          "placeholder": "例如 reviewer"
+        },
+        "promptTemplate": {
+          "label": "提示词模板",
+          "description": "支持占位符 {{imagePath}}、{{appName}}、{{width}}、{{height}}",
+          "placeholder": "请查看这张截图：{{imagePath}}"
+        },
+        "focusOrca": {
+          "label": "发送后前置 Orca 窗口",
+          "description": "投递完成后自动将 Orca 切换到前台"
+        },
+        "orcaBinary": {
+          "label": "自定义 Orca CLI 路径",
+          "description": "留空将自动检测 /Applications/Orca.app 内置命令行工具"
+        }
+      }
+    },
+    "zh-Hant": {
+      "name": "傳送到 Orca",
+      "description": "將 kaelShot 截圖直接傳送至目前使用中 Orca 工作區的 Agent 對話、Orca Bot 附件信箱，或在工作區分頁中開啟。",
+      "fields": {
+        "mode": {
+          "label": "傳送模式",
+          "description": "選擇截圖投遞到 Orca 的方式",
+          "options": {
+            "agentLaunch": "傳送給目前工作區的 Agent 對話",
+            "botMail": "傳送給 Orca Bot（附帶圖片附件）",
+            "fileOpen": "在工作區分頁中開啟"
+          }
+        },
+        "worktree": {
+          "label": "目標工作區",
+          "description": "保持 active 將自動偵測 Orca 目前使用中的工作區，或手動指定選擇器（如 name:Build、path:/...）",
+          "placeholder": "active"
+        },
+        "agent": {
+          "label": "目標 Agent",
+          "description": "在「傳送給 Agent 對話」模式下啟動的 Agent"
+        },
+        "botName": {
+          "label": "Orca Bot 名稱",
+          "description": "在「傳送給 Orca Bot」模式下接收附件的目標 Bot 名稱",
+          "placeholder": "例如 reviewer"
+        },
+        "promptTemplate": {
+          "label": "提示詞範本",
+          "description": "支援佔位符 {{imagePath}}、{{appName}}、{{width}}、{{height}}",
+          "placeholder": "請檢視這張截圖：{{imagePath}}"
+        },
+        "focusOrca": {
+          "label": "傳送後切換至 Orca 視窗",
+          "description": "投遞完成後自動將 Orca 移至前景"
+        },
+        "orcaBinary": {
+          "label": "自訂 Orca CLI 路徑",
+          "description": "留空將自動偵測 /Applications/Orca.app 內建命令列工具"
+        }
+      }
+    }
+  }
 }

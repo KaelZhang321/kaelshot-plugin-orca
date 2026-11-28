@@ -11,7 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
-from typing import Optional
+from typing import Optional, Tuple
 
 
 def emit(ok: bool, message: str = "", error: str = "", copy_to_clipboard: Optional[str] = None) -> None:
@@ -62,12 +62,109 @@ def resolve_orca_binary() -> Optional[str]:
     return None
 
 
+def extract_error_detail(proc: subprocess.CompletedProcess) -> str:
+    stderr = (proc.stderr or "").strip()
+    stdout = (proc.stdout or "").strip()
+    detail = stderr or stdout or f"Orca CLI exited with code {proc.returncode}"
+    for candidate in (stdout, stderr):
+        if candidate.startswith("{") and candidate.endswith("}"):
+            try:
+                parsed = json.loads(candidate)
+                err_obj = parsed.get("error")
+                if isinstance(err_obj, dict) and err_obj.get("message"):
+                    detail = str(err_obj["message"])
+                elif isinstance(err_obj, str):
+                    detail = err_obj
+            except Exception:
+                pass
+    return detail
+
+
+def resolve_active_worktree(orca_bin: str, requested: str) -> Tuple[str, str]:
+    """
+    When `requested` is empty, 'active', or 'current', Orca CLI's built-in
+    `active` selector only checks cwd — which fails when invoked from an
+    external app like kaelShot. Query `orca worktree ps --json` instead and
+    resolve the truly active Orca workspace (with a recency fallback).
+    """
+    normalized = requested.strip()
+    if normalized and normalized.lower() not in ("active", "current"):
+        return normalized, normalized
+
+    try:
+        proc = subprocess.run(
+            [orca_bin, "worktree", "ps", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except subprocess.TimeoutExpired:
+        emit(False, error="Timed out querying Orca workspaces. Is Orca running?")
+    except Exception as exc:
+        emit(False, error=f"Failed to query Orca workspaces: {exc}")
+
+    if proc.returncode != 0:
+        emit(False, error=extract_error_detail(proc))
+
+    try:
+        payload = json.loads((proc.stdout or "").strip())
+        worktrees = payload.get("result", {}).get("worktrees", [])
+    except Exception:
+        emit(False, error="Could not parse workspace list from `orca worktree ps --json`.")
+
+    if not isinstance(worktrees, list) or not worktrees:
+        emit(False, error="No Orca workspaces found. Open a workspace in Orca first.")
+
+    def selector_for(wt: dict) -> Optional[str]:
+        addr = wt.get("address")
+        if isinstance(addr, dict) and addr.get("worktree"):
+            return str(addr["worktree"])
+        wt_id = wt.get("worktreeId") or wt.get("id")
+        if wt_id:
+            s = str(wt_id)
+            if s.startswith(("folder:", "id:", "identity:", "path:", "name:", "branch:")):
+                return s
+            return f"id:{s}"
+        path = wt.get("path")
+        if path:
+            return f"path:{path}"
+        return None
+
+    # 1) Prefer the currently active workspace in Orca UI.
+    for wt in worktrees:
+        if wt.get("isActive") and not wt.get("isArchived"):
+            sel = selector_for(wt)
+            if sel:
+                return sel, str(wt.get("displayName") or sel)
+
+    # 2) Fallback: most recently active non-archived regular workspace (non-botHome).
+    regular = [
+        wt for wt in worktrees
+        if not wt.get("isArchived") and not wt.get("botHome") and selector_for(wt)
+    ]
+    if regular:
+        regular.sort(key=lambda w: w.get("lastActivityAt") or 0, reverse=True)
+        chosen = regular[0]
+        sel = selector_for(chosen)
+        if sel:
+            return sel, str(chosen.get("displayName") or sel)
+
+    # 3) Final fallback: any non-archived workspace.
+    for wt in worktrees:
+        if not wt.get("isArchived"):
+            sel = selector_for(wt)
+            if sel:
+                return sel, str(wt.get("displayName") or sel)
+
+    emit(False, error="No active Orca workspace found. Open a workspace in Orca or specify Target Worktree.")
+
+
 orca_bin = resolve_orca_binary()
 if not orca_bin:
     emit(False, error="Orca CLI not found. Install Orca.app or set 'Custom Orca CLI Path'.")
 
 mode = cfg("mode", "agentLaunch")
-worktree = cfg("worktree", "active") or "active"
+requested_worktree = cfg("worktree", "active")
 agent = cfg("agent", "claude") or "claude"
 bot_name = cfg("botName", "")
 focus_orca = cfg_bool("focusOrca", True)
@@ -84,10 +181,22 @@ prompt = (
 )
 
 if mode == "agentLaunch":
-    cmd = [orca_bin, "agent", "launch", "--agent", agent, "--worktree", worktree, "--prompt", prompt, "--json"]
+    worktree_sel, worktree_label = resolve_active_worktree(orca_bin, requested_worktree)
+    cmd = [
+        orca_bin,
+        "agent",
+        "launch",
+        "--agent",
+        agent,
+        "--worktree",
+        worktree_sel,
+        "--prompt",
+        prompt,
+        "--json",
+    ]
     if focus_orca:
         cmd.append("--focus")
-    success_msg = f"Sent screenshot to Orca ({agent} @ {worktree})"
+    success_msg = f"Sent screenshot to Orca ({agent} @ {worktree_label})"
 
 elif mode == "botMail":
     if not bot_name:
@@ -112,10 +221,11 @@ elif mode == "botMail":
     success_msg = f"Sent screenshot attachment to Orca {target}"
 
 elif mode == "fileOpen":
-    cmd = [orca_bin, "file", "open", image_path, "--worktree", worktree, "--json"]
+    worktree_sel, worktree_label = resolve_active_worktree(orca_bin, requested_worktree)
+    cmd = [orca_bin, "file", "open", image_path, "--worktree", worktree_sel, "--json"]
     if focus_orca:
         cmd.append("--focus")
-    success_msg = f"Opened screenshot in Orca ({worktree})"
+    success_msg = f"Opened screenshot in Orca ({worktree_label})"
 
 else:
     emit(False, error=f"Unsupported Orca plugin mode: {mode}")
@@ -130,20 +240,5 @@ except Exception as exc:
 if proc.returncode == 0:
     emit(True, message=success_msg)
 
-stderr = (proc.stderr or "").strip()
-stdout = (proc.stdout or "").strip()
-detail = stderr or stdout or f"Orca CLI exited with code {proc.returncode}"
-# Extract concise JSON error message if Orca returned structured JSON error.
-for candidate in (stdout, stderr):
-    if candidate.startswith("{") and candidate.endswith("}"):
-        try:
-            parsed = json.loads(candidate)
-            err_obj = parsed.get("error")
-            if isinstance(err_obj, dict) and err_obj.get("message"):
-                detail = str(err_obj["message"])
-            elif isinstance(err_obj, str):
-                detail = err_obj
-        except Exception:
-            pass
-emit(False, error=detail)
+emit(False, error=extract_error_detail(proc))
 PY
