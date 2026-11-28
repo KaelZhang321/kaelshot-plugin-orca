@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "id": "com.kaelzhang.kaelshot.plugin.orca",
+  "name": "Send to Orca",
+  "version": "1.0.0",
+  "author": "KaelZhang321",
+  "icon": "paperplane.fill",
+  "description": "Send kaelShot screenshots directly to an Orca Agent chat, Orca Bot mailbox (with image attachment), or active Orca workspace tab.",
+  "homepage": "https://github.com/KaelZhang321/kaelshot-plugin-orca",
+  "triggers": ["postCapture", "quickAccess", "allInOne", "history"],
+  "input": {
+    "format": "png",
+    "includeOCRText": false,
+    "includeMetadata": true
+  },
+  "runner": {
+    "type": "executable",
+    "command": "run.sh",
+    "timeoutSeconds": 20
+  },
+  "configSchema": [
+    {
+      "key": "mode",
+      "label": "Send Mode",
+      "description": "Choose how kaelShot delivers the screenshot into Orca",
+      "type": "select",
+      "options": [
+        { "value": "agentLaunch", "label": "Send to Agent Chat" },
+        { "value": "botMail", "label": "Send to Orca Bot (File Attachment)" },
+        { "value": "fileOpen", "label": "Open as Tab in Workspace" }
+      ],
+      "default": "agentLaunch"
+    },
+    {
+      "key": "worktree",
+      "label": "Target Worktree",
+      "description": "Orca worktree selector (e.g. active, branch:main, path:/...)",
+      "type": "string",
+      "default": "active",
+      "placeholder": "active"
+    },
+    {
+      "key": "agent",
+      "label": "Agent",
+      "description": "Agent ID used in 'Send to Agent Chat' mode",
+      "type": "select",
+      "options": [
+        { "value": "claude", "label": "Claude" },
+        { "value": "codex", "label": "Codex" },
+        { "value": "antigravity", "label": "Antigravity" }
+      ],
+      "default": "claude"
+    },
+    {
+      "key": "botName",
+      "label": "Orca Bot Name",
+      "description": "Target bot name when using 'Send to Orca Bot' mode",
+      "type": "string",
+      "default": "",
+      "placeholder": "e.g. reviewer"
+    },
+    {
+      "key": "promptTemplate",
+      "label": "Prompt Template",
+      "description": "Supports {{imagePath}}, {{appName}}, {{width}}, {{height}}",
+      "type": "string",
+      "default": "Please inspect this screenshot: {{imagePath}}",
+      "placeholder": "Please inspect this screenshot: {{imagePath}}"
+    },
+    {
+      "key": "focusOrca",
+      "label": "Focus Orca Window",
+      "description": "Bring Orca to the foreground after sending",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "key": "orcaBinary",
+      "label": "Custom Orca CLI Path",
+      "description": "Optional override; leave empty to auto-detect /Applications/Orca.app",
+      "type": "string",
+      "default": "",
+      "placeholder": "/Applications/Orca.app/Contents/Resources/bin/orca"
+    }
+  ]
+}
